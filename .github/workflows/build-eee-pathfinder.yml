@@ -42,7 +42,7 @@ jobs:
         working-directory: app
         run: |
           npm install
-          npm install --save-dev typescript
+          npm install --save-dev typescript@5.7.3
           npm run build
 
       - name: Generate Android project
