@@ -1,0 +1,65 @@
+name: Build EEE Pathfinder APK
+
+on:
+  push:
+    branches:
+      - build/eee-pathfinder-apk
+    paths:
+      - ".build/**"
+      - ".github/workflows/build-eee-pathfinder.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout build branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Restore EEE Pathfinder source
+        run: |
+          mkdir -p app
+          cat .build/part-*.b64 | tr -d '\n' | base64 --decode > /tmp/eee-pathfinder.zip
+          unzip -q /tmp/eee-pathfinder.zip -d app
+          test -f app/package.json
+          test -f app/app.js
+
+      - name: Install dependencies and build web app
+        working-directory: app
+        run: |
+          npm install
+          npm run build
+
+      - name: Generate Android project
+        working-directory: app
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: app/android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: eee-pathfinder-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
